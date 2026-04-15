@@ -178,3 +178,67 @@ function renderFrame(ctx, offscreen, params, elapsed, alpha = 1) {
   ctx.drawImage(offscreen, x, y, drawW, drawH);
   ctx.restore();
 }
+
+// ── Subtitle render ────────────────────────────────────────────────────────
+/**
+ * 캔버스 하단에 자막 텍스트를 렌더링
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @param {number} [alpha] - 투명도 (크로스페이드용, 기본 1)
+ */
+function renderSubtitle(ctx, text, alpha = 1) {
+  if (!text || !text.trim()) return;
+
+  const FONT_SIZE   = 34;
+  const LINE_HEIGHT = FONT_SIZE * 1.45;
+  const H_PADDING   = 48;
+  const V_PADDING   = 16;
+  const MAX_WIDTH   = CANVAS_W - H_PADDING * 2;
+  const BOTTOM_GAP  = 28;
+
+  ctx.save();
+  ctx.font = `bold ${FONT_SIZE}px 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  // 글자 단위 줄바꿈 (한국어/영어 혼합 대응)
+  const lines = [];
+  let line = '';
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > MAX_WIDTH && line.length > 0) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+
+  const blockH = lines.length * LINE_HEIGHT + V_PADDING * 2;
+  const blockY = CANVAS_H - BOTTOM_GAP - blockH;
+
+  // 반투명 배경
+  ctx.globalAlpha = alpha * 0.72;
+  ctx.fillStyle   = '#000';
+  ctx.beginPath();
+  const radius = 8;
+  const bx = H_PADDING - 12, bw = CANVAS_W - (H_PADDING - 12) * 2;
+  ctx.roundRect
+    ? ctx.roundRect(bx, blockY, bw, blockH, radius)
+    : ctx.rect(bx, blockY, bw, blockH);
+  ctx.fill();
+
+  // 텍스트
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle   = '#fff';
+  lines.forEach((ln, i) => {
+    ctx.fillText(
+      ln,
+      CANVAS_W / 2,
+      blockY + V_PADDING + FONT_SIZE + i * LINE_HEIGHT,
+    );
+  });
+
+  ctx.restore();
+}

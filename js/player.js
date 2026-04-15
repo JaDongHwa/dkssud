@@ -7,11 +7,12 @@ const TRANSITION_MS = 300; // 이미지 간 크로스페이드 시간
 
 class Player {
   constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx    = canvas.getContext('2d');
-    this.images = []; // [{ img, offscreen, params, name }]
-    this.state  = 'idle'; // 'idle' | 'playing' | 'paused'
-    this.loop   = true;
+    this.canvas       = canvas;
+    this.ctx          = canvas.getContext('2d');
+    this.images       = []; // [{ img, offscreen, params, name, subtitle }]
+    this.state        = 'idle'; // 'idle' | 'playing' | 'paused'
+    this.loop         = true;
+    this.showSubtitles = true;
 
     this.currentIndex = 0;
     this.elapsed      = 0;   // ms, 현재 이미지 내 경과 (전환 포함)
@@ -168,16 +169,19 @@ class Player {
     const images = this.images;
     if (images.length === 0) return;
 
-    const idx    = this.currentIndex;
-    const cur    = images[idx];
+    const idx     = this.currentIndex;
+    const cur     = images[idx];
     const elapsed = this.elapsed;
-    const dur    = cur.params.duration;
+    const dur     = cur.params.duration;
 
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
     if (elapsed <= dur) {
       // 일반 구간
       renderFrame(ctx, cur.offscreen, cur.params, elapsed);
+      if (this.showSubtitles && cur.subtitle) {
+        renderSubtitle(ctx, cur.subtitle);
+      }
     } else {
       // 크로스페이드 구간
       const fadeT = (elapsed - dur) / TRANSITION_MS;
@@ -185,6 +189,12 @@ class Player {
 
       renderFrame(ctx, cur.offscreen,  cur.params,  dur, 1 - fadeT);
       renderFrame(ctx, next.offscreen, next.params,  0,  fadeT);
+
+      // 자막도 페이드
+      if (this.showSubtitles) {
+        if (cur.subtitle)  renderSubtitle(ctx, cur.subtitle,  1 - fadeT);
+        if (next.subtitle) renderSubtitle(ctx, next.subtitle, fadeT);
+      }
     }
   }
 

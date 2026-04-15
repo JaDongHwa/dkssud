@@ -5,8 +5,9 @@
 
 // ── 상태 ────────────────────────────────────────────────────────────────
 const state = {
-  items: [], // [{ id, file, img, offscreen, presetId, durationMs, name }]
-  nextId: 0,
+  items:         [], // [{ id, file, img, offscreen, presetId, durationMs, name, subtitle }]
+  nextId:        0,
+  showSubtitles: true,
 };
 
 // ── DOM 참조 ─────────────────────────────────────────────────────────────
@@ -29,6 +30,15 @@ const exportBar       = document.getElementById('export-progress-bar');
 const exportText      = document.getElementById('export-progress-text');
 const globalDurationInput = document.getElementById('global-duration');
 const btnApplyGlobal  = document.getElementById('apply-global-duration');
+// Script section
+const btnToggleScript = document.getElementById('btn-toggle-script');
+const scriptBody      = document.getElementById('script-body');
+const scriptInput     = document.getElementById('script-input');
+const readingSpeed    = document.getElementById('reading-speed');
+const chkSubtitles    = document.getElementById('chk-subtitles');
+const btnApplyScript  = document.getElementById('btn-apply-script');
+const scriptInfo      = document.getElementById('script-info');
+const scriptBadge     = document.getElementById('script-badge');
 
 // ── Player 초기화 ─────────────────────────────────────────────────────────
 const player = new Player(canvas);
@@ -45,12 +55,19 @@ function buildPresetOptions(selectedId) {
 function buildItemHTML(item) {
   const sec = (item.durationMs / 1000).toFixed(1);
   const presetName = getPresets().find(p => p.id === item.presetId)?.name || '자동 (순환)';
+  const sub = item.subtitle || '';
+  const subPreview = sub
+    ? `<span class="subtitle-preview">"${sub.length > 28 ? sub.slice(0, 28) + '…' : sub}"</span>`
+    : '';
   return `
     <li class="image-item" data-id="${item.id}">
       <div class="image-item-header">
         <img class="item-thumb" src="${item.thumbSrc}" alt="${item.name}" />
         <span class="item-name">${item.name}</span>
-        <span class="item-badge">${sec}초 · ${presetName}</span>
+        <div style="display:flex;flex-direction:column;gap:2px;overflow:hidden;">
+          <span class="item-badge">${sec}초 · ${presetName}</span>
+          ${subPreview}
+        </div>
         <span class="item-expand-arrow">▼</span>
         <button class="item-remove" title="삭제">✕</button>
       </div>
@@ -58,10 +75,10 @@ function buildItemHTML(item) {
         <div class="settings-row">
           <span class="settings-label">지속시간</span>
           <input type="range" class="duration-slider"
-            min="1" max="30" step="0.5"
+            min="1" max="60" step="0.5"
             value="${item.durationMs / 1000}" />
           <input type="number" class="duration-number"
-            min="1" max="30" step="0.5"
+            min="1" max="60" step="0.5"
             value="${item.durationMs / 1000}" />
           <span style="font-size:0.8rem;color:#888;">초</span>
         </div>
@@ -69,8 +86,17 @@ function buildItemHTML(item) {
           <span class="settings-label">프리셋</span>
           <select class="preset-select">${buildPresetOptions(item.presetId)}</select>
         </div>
+        <div class="settings-row" style="align-items:flex-start;">
+          <span class="settings-label" style="padding-top:6px;">자막</span>
+          <textarea class="subtitle-textarea" rows="2"
+            placeholder="자막 없음 (비워두면 표시 안 됨)">${escapeHtml(sub)}</textarea>
+        </div>
       </div>
     </li>`;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 // ── 목록 렌더링 ───────────────────────────────────────────────────────────
@@ -131,6 +157,31 @@ function bindItemEvents() {
       updateBadge(el, item);
       syncPlayer();
     });
+
+    // 자막 직접 편집
+    el.querySelector('.subtitle-textarea').addEventListener('input', e => {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.subtitle = e.target.value;
+      // 미리보기 배지 업데이트
+      const sub = item.subtitle;
+      const preview = el.querySelector('.subtitle-preview');
+      if (sub) {
+        const txt = `"${sub.length > 28 ? sub.slice(0, 28) + '…' : sub}"`;
+        if (preview) {
+          preview.textContent = txt;
+        } else {
+          const badge = el.querySelector('.item-badge');
+          const span = document.createElement('span');
+          span.className = 'subtitle-preview';
+          span.textContent = txt;
+          badge.insertAdjacentElement('afterend', span);
+        }
+      } else if (preview) {
+        preview.remove();
+      }
+      syncPlayer();
+    });
   });
 }
 
@@ -147,8 +198,10 @@ function syncPlayer() {
     offscreen:item.offscreen,
     params:   item.params,
     name:     item.name,
+    subtitle: item.subtitle || '',
   }));
-  player.loop = chkLoop.checked;
+  player.loop          = chkLoop.checked;
+  player.showSubtitles = state.showSubtitles;
   player.setImages(images);
   updateTimeDisplay();
 }
@@ -242,6 +295,77 @@ btnApplyGlobal.addEventListener('click', () => {
     item.params = generateKenBurnsParams(item.presetId, idx, ms);
   });
   renderList();
+});
+
+// ── Script section toggle ─────────────────────────────────────────────────
+let scriptOpen = false;
+btnToggleScript.addEventListener('click', () => {
+  scriptOpen = !scriptOpen;
+  scriptBody.style.display       = scriptOpen ? 'flex' : 'none';
+  btnToggleScript.textContent    = scriptOpen ? '접기 ▲' : '펼치기 ▼';
+});
+
+// 자막 체크박스
+chkSubtitles.addEventListener('change', () => {
+  state.showSubtitles = chkSubtitles.checked;
+  syncPlayer();
+});
+
+// ── Script apply ──────────────────────────────────────────────────────────
+btnApplyScript.addEventListener('click', () => {
+  const text = scriptInput.value.trim();
+  if (!text) {
+    scriptInfo.textContent = '';
+    scriptInfo.className   = 'script-info error';
+    scriptInfo.textContent = '대본을 입력해주세요.';
+    return;
+  }
+  if (state.items.length === 0) {
+    scriptInfo.className   = 'script-info error';
+    scriptInfo.textContent = '이미지를 먼저 업로드해주세요.';
+    return;
+  }
+
+  const segments = parseScript(text);
+  if (segments.length === 0) {
+    scriptInfo.className   = 'script-info error';
+    scriptInfo.textContent = '유효한 장면이 없습니다. 빈 줄로 장면을 구분해주세요.';
+    return;
+  }
+
+  const speed = readingSpeed.value;
+
+  // segments 수만큼 슬롯 생성 (이미지 순환)
+  const newItems = segments.map((seg, i) => {
+    const src        = state.items[i % state.items.length];
+    const durationMs = calcDurationFromText(seg, speed);
+    const params     = generateKenBurnsParams(src.presetId, i, durationMs);
+    return {
+      ...src,
+      id:         i < state.items.length ? src.id : state.nextId++,
+      durationMs, params,
+      subtitle:   seg,
+    };
+  });
+
+  // 세그먼트보다 남은 이미지는 자막 비우고 유지
+  if (state.items.length > segments.length) {
+    for (let i = segments.length; i < state.items.length; i++) {
+      newItems.push({ ...state.items[i], subtitle: '' });
+    }
+  }
+
+  state.items = newItems;
+  renderList();
+
+  // 배지 & 안내 메시지
+  const totalMs  = newItems.reduce((s, x) => s + x.durationMs, 0);
+  const timeStr  = fmtDuration(totalMs);
+  const msg      = `✓ ${segments.length}개 장면 적용 완료 · 총 ${timeStr}`;
+  scriptInfo.className   = 'script-info';
+  scriptInfo.textContent = msg;
+  scriptBadge.textContent = `${segments.length}장면`;
+  scriptBadge.style.display = '';
 });
 
 // ── Export ────────────────────────────────────────────────────────────────
