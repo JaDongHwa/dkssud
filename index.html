@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ken Burns 이미지 애니메이터</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>Ken Burns 이미지 애니메이터</h1>
+      <p>이미지를 업로드하면 자동으로 확대/이동 효과를 적용하여 영상처럼 만들어줍니다.</p>
+    </header>
+
+    <!-- Upload Zone -->
+    <div class="upload-zone" id="upload-zone">
+      <div class="upload-zone-inner">
+        <div class="upload-icon">+</div>
+        <p class="upload-text">이미지를 드래그하거나 클릭하여 업로드</p>
+        <p class="upload-subtext">JPG, PNG, WEBP 지원 · 여러 장 동시 업로드 가능</p>
+      </div>
+      <input type="file" id="file-input" multiple accept="image/*" hidden />
+    </div>
+
+    <!-- Image List -->
+    <div class="image-list-section" id="image-list-section" style="display:none;">
+      <div class="image-list-header">
+        <h2>이미지 목록</h2>
+        <div class="global-controls">
+          <label>기본 지속시간
+            <input type="number" id="global-duration" value="5" min="1" max="30" />초
+          </label>
+          <button id="apply-global-duration" class="btn btn-secondary">전체 적용</button>
+        </div>
+      </div>
+      <ul class="image-list" id="image-list"></ul>
+    </div>
+
+    <!-- Preview Area -->
+    <div class="preview-section" id="preview-section" style="display:none;">
+      <div class="canvas-wrapper">
+        <canvas id="preview-canvas" width="1280" height="720"></canvas>
+        <div class="canvas-placeholder" id="canvas-placeholder">
+          이미지를 추가하고 재생 버튼을 눌러주세요
+        </div>
+      </div>
+
+      <!-- Player Controls -->
+      <div class="player-controls">
+        <div class="timeline-row">
+          <span class="time-display" id="time-current">0:00</span>
+          <input type="range" id="timeline-scrubber" class="timeline-scrubber" min="0" max="1000" value="0" />
+          <span class="time-display" id="time-total">0:00</span>
+        </div>
+        <div class="controls-row">
+          <button id="btn-play" class="btn btn-primary btn-play">&#9654; 재생</button>
+          <button id="btn-stop" class="btn btn-secondary">&#9632; 정지</button>
+          <label class="loop-label">
+            <input type="checkbox" id="chk-loop" checked /> 반복
+          </label>
+          <div class="export-group">
+            <button id="btn-export" class="btn btn-export">&#8595; WebM 내보내기</button>
+            <div class="export-progress-wrap" id="export-progress-wrap" style="display:none;">
+              <div class="export-progress-bar" id="export-progress-bar"></div>
+              <span id="export-progress-text">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/animationEngine.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
